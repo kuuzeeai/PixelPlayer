@@ -3,6 +3,7 @@ package com.theveloper.pixelplay.data.telegram
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import org.drinkless.tdlib.TdApi
 
 /**
  * Lee la portada ORIGINAL incrustada en la cabecera de un audio (MP3 con ID3v2 y FLAC)
@@ -62,6 +63,37 @@ object EmbeddedArtHeadParser {
             }
         } catch (e: Exception) {
             null
+        }
+    }
+
+
+    enum class ReadyResult { SAVED, NEED_MORE, FAILED }
+
+    /**
+     * Intenta guardar la portada original usando SOLO los bytes que ya estén en disco.
+     * Nunca pide descargas a TDLib, así que no interfiere con el streaming.
+     */
+    fun saveIfReady(audio: TdApi.File, cacheFile: File): ReadyResult {
+        return try {
+            val path = audio.local.path
+            if (path.isNullOrEmpty()) return ReadyResult.NEED_MORE
+            // downloadedPrefixSize solo cuenta desde el byte 0 si downloadOffset == 0
+            val have = if (audio.local.isDownloadingCompleted) audio.size
+            else if (audio.local.downloadOffset == 0L) audio.local.downloadedPrefixSize
+            else 0L
+            val total = audio.size.takeIf { it > 0L } ?: audio.expectedSize
+            val file = File(path)
+            val need = requiredHeadBytes(file, have)
+            if (need == NOT_SUPPORTED || (total > 0L && need > total)) return ReadyResult.FAILED
+            if (have < need) return ReadyResult.NEED_MORE
+            val bytes = extractPicture(file) ?: return ReadyResult.FAILED
+            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return ReadyResult.FAILED
+            java.io.FileOutputStream(cacheFile).use { it.write(bytes) }
+            ReadyResult.SAVED
+        } catch (e: Exception) {
+            ReadyResult.FAILED
         }
     }
 

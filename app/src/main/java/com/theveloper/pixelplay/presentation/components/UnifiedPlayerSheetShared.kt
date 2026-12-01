@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -174,10 +179,16 @@ internal fun MiniPlayerContentInternal(
 
         Spacer(modifier = Modifier.width(8.dp))
 
+        // Botón central en forma de rectángulo redondeado que se "afila" al reproducir.
+        val playButtonCorner by animateDpAsState(
+            targetValue = if (isPlaying) 14.dp else 20.dp,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "MiniPlayerPlayCorner"
+        )
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
+                .size(width = 52.dp, height = 40.dp)
+                .clip(RoundedCornerShape(playButtonCorner))
                 .background(LocalMaterialTheme.current.primary)
                 .clickable(
                     interactionSource = playPauseInteraction,

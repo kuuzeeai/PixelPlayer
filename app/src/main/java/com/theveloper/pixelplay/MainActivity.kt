@@ -890,10 +890,16 @@ class MainActivity : ComponentActivity() {
                                             else -> animatedNavBarCornerRadius.value
                                         }
                                         shape = navBarShapeCache.get(this, topDp.toPx(), bottomDp.toPx(), useSmoothCorners)
-                                        clip = true
-                                        shadowElevation = navBarElevationPx
+                                        // Estilo flotante: la píldora dibuja su propio fondo y sombra
+                                        val floating = navBarStyle == NavBarStyle.DEFAULT
+                                        clip = !floating
+                                        shadowElevation = if (floating) 0f else navBarElevationPx
                                     },
-                                color = NavigationBarDefaults.containerColor
+                                color = if (navBarStyle == NavBarStyle.DEFAULT) {
+                                    androidx.compose.ui.graphics.Color.Transparent
+                                } else {
+                                    NavigationBarDefaults.containerColor
+                                }
                             ) {
                                 PlayerInternalNavigationBar(
                                     navController = navController,

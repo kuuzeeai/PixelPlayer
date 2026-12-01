@@ -234,6 +234,18 @@ fun PlayerInternalNavigationBar(
     bottomBarPadding: Dp = 0.dp,
     onSearchIconDoubleTap: () -> Unit = {}
 ) {
+    if (navBarStyle == NavBarStyle.DEFAULT) {
+        FloatingPillNavigationBar(
+            navController = navController,
+            navItems = navItems,
+            currentRoute = currentRoute,
+            compactMode = compactMode,
+            bottomBarPadding = bottomBarPadding,
+            onSearchIconDoubleTap = onSearchIconDoubleTap,
+            modifier = modifier
+        )
+        return
+    }
     PlayerInternalNavigationItemsRow(
         navController = navController,
         navItems = navItems,

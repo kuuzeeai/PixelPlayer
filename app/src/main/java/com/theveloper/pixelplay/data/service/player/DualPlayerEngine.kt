@@ -535,6 +535,19 @@ class DualPlayerEngine @Inject constructor(
                     val fileId = result?.first
                     telegramCacheManager.setActivePlayback(fileId)
                     Timber.tag("DualPlayerEngine").d("Telegram playback active: fileId=$fileId")
+                    val chatId = uri.host?.toLongOrNull()
+                    val messageId = uri.pathSegments.firstOrNull()?.toLongOrNull()
+                    if (fileId != null && chatId != null && messageId != null) {
+                        com.theveloper.pixelplay.data.telegram.TelegramOriginalArtUpgrader.schedule(
+                            scope = scope,
+                            context = context,
+                            repository = telegramRepository,
+                            cacheManager = telegramCacheManager,
+                            chatId = chatId,
+                            messageId = messageId,
+                            audioFileId = fileId
+                        )
+                    }
                 }
             } else {
                 telegramCacheManager.setActivePlayback(null)

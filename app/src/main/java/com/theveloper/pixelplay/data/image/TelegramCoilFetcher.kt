@@ -58,8 +58,6 @@ class TelegramCoilFetcher(
         // Solo pedimos la portada original (descargando la cabecera del audio) cuando la
         // imagen se va a mostrar grande (reproductor). En listas pequeñas basta la miniatura.
         private const val HIGH_RES_MIN_PX = 360
-        private const val HEAD_PROBE_BACKOFF_MS = 5 * 60_000L
-        private val headProbeFailures = ConcurrentHashMap<String, Long>()
         
         // Locking mechanism to prevent redundant extractions
         private val extractionMapMutex = Mutex()
@@ -265,7 +263,7 @@ class TelegramCoilFetcher(
             } else {
                 // Audio incompleto: solo descargamos la cabecera si se pidió imagen grande.
                 if (!allowHeadDownload || audioFile == null) return null
-                extractArtFromAudioHead(audioFileId, cachedArtFile)
+                extractArtFromAudioHead(audioFile, cachedArtFile)
             }
             
             // Notify that embedded art was extracted (for UI color refresh)
@@ -279,69 +277,14 @@ class TelegramCoilFetcher(
     }
 
     /**
-     * Recupera la portada ORIGINAL descargando solo el inicio del audio (donde viven las
-     * etiquetas ID3/FLAC) en vez del archivo entero. No toca el audio que está sonando
-     * por streaming para no cancelar su descarga: en ese caso solo lee lo que ya haya.
+     * Portada ORIGINAL desde la cabecera del audio, leyendo SOLO lo que ya esté en disco
+     * (por ejemplo lo que el streaming ya bajó). No pide descargas propias: así nunca
+     * compite con la reproducción ni con la carga de otras portadas.
      */
-    private suspend fun extractArtFromAudioHead(audioFileId: Int, cacheFile: File): String? {
-        val failKey = "head_${cacheFile.name}"
-        val lastFail = headProbeFailures[failKey]
-        if (lastFail != null && System.currentTimeMillis() - lastFail < HEAD_PROBE_BACKOFF_MS) return null
-
-        val isPlayingNow = telegramCacheManager?.isActivePlaybackFile(audioFileId) == true
-
-        var file = telegramRepository.getFile(audioFileId)
-        for (attempt in 0 until 6) {
-            val current = file ?: break
-            val total = current.size.takeIf { it > 0L } ?: current.expectedSize
-            val path = current.local.path
-            val hasPath = !path.isNullOrEmpty()
-            // downloadedPrefixSize solo vale desde el byte 0 si downloadOffset == 0
-            val have = if (hasPath && current.local.downloadOffset == 0L) {
-                current.local.downloadedPrefixSize
-            } else 0L
-
-            val need = if (hasPath) {
-                EmbeddedArtHeadParser.requiredHeadBytes(File(path), have)
-            } else {
-                EmbeddedArtHeadParser.INITIAL_PROBE_BYTES
-            }
-
-            if (need == EmbeddedArtHeadParser.NOT_SUPPORTED || (total > 0L && need > total)) {
-                headProbeFailures[failKey] = System.currentTimeMillis()
-                return null
-            }
-
-            if (hasPath && have >= need) {
-                val bytes = EmbeddedArtHeadParser.extractPicture(File(path))
-                val saved = bytes?.let { saveEmbeddedBytes(it, cacheFile) }
-                if (saved == null) headProbeFailures[failKey] = System.currentTimeMillis()
-                return saved
-            }
-
-            if (isPlayingNow) return null // no interferir con el streaming activo
-
-            var target = maxOf(need, have + 64L * 1024L, EmbeddedArtHeadParser.INITIAL_PROBE_BYTES)
-            if (total > 0L) target = minOf(target, total)
-            file = telegramRepository.downloadFilePrefix(audioFileId, target)
-        }
-        headProbeFailures[failKey] = System.currentTimeMillis()
-        return null
-    }
-
-    /** Valida que los bytes sean una imagen y los guarda sin recomprimir (calidad original). */
-    private fun saveEmbeddedBytes(bytes: ByteArray, cacheFile: File): String? {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        if (options.outWidth <= 0 || options.outHeight <= 0) return null
-        return try {
-            FileOutputStream(cacheFile).use { it.write(bytes) }
-            Timber.v("TelegramCoilFetcher: Original art from audio head (${options.outWidth}x${options.outHeight})")
-            cacheFile.absolutePath
-        } catch (e: Exception) {
-            cacheFile.delete()
-            null
-        }
+    private suspend fun extractArtFromAudioHead(audioFile: TdApi.File, cacheFile: File): String? {
+        return if (EmbeddedArtHeadParser.saveIfReady(audioFile, cacheFile) ==
+            EmbeddedArtHeadParser.ReadyResult.SAVED
+        ) cacheFile.absolutePath else null
     }
 
     private fun Size.minPixels(): Int {

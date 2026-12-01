@@ -487,23 +487,6 @@ class TelegramRepository @Inject constructor(
         }
     }
 
-    /**
-     * Descarga solo los primeros [bytes] bytes de un archivo (suficiente para leer la
-     * portada incrustada en la cabecera de un audio) y espera a que termine.
-     */
-    suspend fun downloadFilePrefix(fileId: Int, bytes: Long, timeoutMs: Long = 20_000L): TdApi.File? {
-        return try {
-            withTimeout(timeoutMs) {
-                clientManager.sendRequest<TdApi.File>(TdApi.DownloadFile(fileId, 1, 0, bytes, true))
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.v("downloadFilePrefix failed for $fileId: ${e.message}")
-            null
-        }
-    }
-
     suspend fun getFile(fileId: Int): TdApi.File? {
         return try {
             clientManager.sendRequest(TdApi.GetFile(fileId))
