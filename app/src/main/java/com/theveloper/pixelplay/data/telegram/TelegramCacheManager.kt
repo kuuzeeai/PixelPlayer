@@ -113,6 +113,9 @@ class TelegramCacheManager @Inject constructor(
         activeFileId = fileId
     }
     
+    /** True si [fileId] es el audio que se está reproduciendo/descargando por streaming. */
+    fun isActivePlaybackFile(fileId: Int): Boolean = activeFileId == fileId
+
     /**
      * Called when playback stops completely.
      * We do NOT delete immediately anymore; we let the LRU history handle it
