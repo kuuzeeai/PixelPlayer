@@ -255,6 +255,20 @@ fun SearchScreen(
         }
     }
 
+    // Al entrar a la búsqueda: enfocar el campo y abrir el teclado enseguida.
+    // Solo si no hay texto, para no molestar al volver desde un detalle de resultados.
+    LaunchedEffect(Unit) {
+        if (searchQuery.isEmpty()) {
+            delay(120L)
+            try {
+                searchInputFocusRequester.requestFocus()
+                keyboardController?.show()
+            } catch (_: IllegalStateException) {
+                // El campo aún no estaba listo; el usuario puede tocarlo.
+            }
+        }
+    }
+
     // Search debouncing is centralized in SearchStateHolder.
     LaunchedEffect(searchQuery, currentFilter) {
         playerViewModel.performSearch(searchQuery)

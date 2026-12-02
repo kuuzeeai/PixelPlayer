@@ -165,13 +165,13 @@ internal fun FloatingPillNavigationBar(
             val searchSelected = currentRoute != null && currentRoute == searchItem.screen.route
             val searchBackground by animateColorAsState(
                 targetValue = if (searchSelected) MaterialTheme.colorScheme.primary else containerColor,
-                animationSpec = tween(280),
+                animationSpec = tween(200),
                 label = "FloatingSearchBackground"
             )
             val searchTint by animateColorAsState(
                 targetValue = if (searchSelected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(280),
+                animationSpec = tween(200),
                 label = "FloatingSearchTint"
             )
             val searchLabel = stringResource(id = searchItem.labelResId)
@@ -215,19 +215,19 @@ private fun RowScope.FloatingNavItem(
     val itemWeight by animateFloatAsState(
         targetValue = if (selected) 2.4f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.9f,
+            stiffness = 900f
         ),
         label = "FloatingNavItemWeight"
     )
     val indicatorColor by animateColorAsState(
         targetValue = if (selected) colors.primary else Color.Transparent,
-        animationSpec = tween(280),
+        animationSpec = tween(200),
         label = "FloatingNavIndicator"
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-        animationSpec = tween(280),
+        animationSpec = tween(200),
         label = "FloatingNavContent"
     )
     val label = stringResource(id = item.labelResId)
@@ -255,8 +255,8 @@ private fun RowScope.FloatingNavItem(
             if (showLabel) {
                 AnimatedVisibility(
                     visible = selected,
-                    enter = fadeIn(tween(220, delayMillis = 80)) + expandHorizontally(tween(260)),
-                    exit = fadeOut(tween(90)) + shrinkHorizontally(tween(200))
+                    enter = fadeIn(tween(160, delayMillis = 60)) + expandHorizontally(tween(200)),
+                    exit = fadeOut(tween(70)) + shrinkHorizontally(tween(160))
                 ) {
                     Text(
                         text = label,

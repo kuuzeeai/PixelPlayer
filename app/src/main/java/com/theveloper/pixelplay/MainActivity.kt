@@ -938,7 +938,7 @@ class MainActivity : ComponentActivity() {
 
                         val bottomMargin = miniPlayerBottomMargin
 
-                        val spacerPx = with(density) { MiniPlayerBottomSpacer.toPx() }
+                        val spacerPx = with(density) { (MiniPlayerBottomSpacer - 6.dp).coerceAtLeast(0.dp).toPx() }
                         val bottomMarginPx = with(density) { bottomMargin.toPx() }
                         val sheetCollapsedTargetY = calculatePlayerSheetCollapsedTargetY(
                             containerHeightPx = screenHeightPx,
