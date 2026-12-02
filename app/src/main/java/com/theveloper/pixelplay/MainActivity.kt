@@ -693,7 +693,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val horizontalPadding = if (navBarStyle == NavBarStyle.DEFAULT) {
-            if (systemNavBarInset > 30.dp) 14.dp else systemNavBarInset
+            com.theveloper.pixelplay.presentation.components.FloatingBarHorizontalMargin
         } else {
             0.dp
         }

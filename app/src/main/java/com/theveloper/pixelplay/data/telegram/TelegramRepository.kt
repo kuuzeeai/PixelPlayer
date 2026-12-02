@@ -609,9 +609,9 @@ class TelegramRepository @Inject constructor(
     private fun extractArtworkFileId(content: TdApi.MessageContent?): Int? {
         return when (content) {
             is TdApi.MessageAudio -> {
-                val candidates = listOfNotNull(content.audio.albumCoverThumbnail) +
-                    (content.audio.externalAlbumCovers?.toList() ?: emptyList())
-                candidates.maxByOrNull { it.width * it.height }?.file?.id
+                val thumbnail = content.audio.albumCoverThumbnail
+                    ?: content.audio.externalAlbumCovers?.maxByOrNull { it.width * it.height }
+                thumbnail?.file?.id
             }
             is TdApi.MessageDocument -> content.document.thumbnail?.file?.id
             else -> null

@@ -12,9 +12,6 @@ import coil.fetch.FetchResult
 import coil.fetch.Fetcher
 import coil.fetch.SourceResult
 import coil.request.Options
-import coil.size.Dimension
-import coil.size.Size
-import com.theveloper.pixelplay.data.telegram.EmbeddedArtHeadParser
 import com.theveloper.pixelplay.data.telegram.TelegramRepository
 import okio.Path.Companion.toPath
 import org.drinkless.tdlib.TdApi
@@ -46,18 +43,13 @@ class TelegramCoilFetcher(
     private val uri: Uri,
     private val telegramRepository: TelegramRepository,
     private val cacheDir: File,
-    private val telegramCacheManager: com.theveloper.pixelplay.data.telegram.TelegramCacheManager?,
-    private val requestSize: Size = Size.ORIGINAL
+    private val telegramCacheManager: com.theveloper.pixelplay.data.telegram.TelegramCacheManager?
 ) : Fetcher {
 
     companion object {
         // Track recent failures to avoid spamming logs
         private val recentlyLoggedFailures = ConcurrentHashMap<String, Long>()
         private const val LOG_FAILURE_COOLDOWN_MS = 60_000L // Only log same failure once per minute
-
-        // Solo pedimos la portada original (descargando la cabecera del audio) cuando la
-        // imagen se va a mostrar grande (reproductor). En listas pequeñas basta la miniatura.
-        private const val HIGH_RES_MIN_PX = 360
         
         // Locking mechanism to prevent redundant extractions
         private val extractionMapMutex = Mutex()
@@ -98,8 +90,7 @@ class TelegramCoilFetcher(
 
         // Priority 1: Try embedded art from FULLY DOWNLOADED audio files only
         // This avoids IO contention during streaming while still getting high-quality art for buffered files
-        val wantsHighRes = !isThumbnailRequest && requestSize.minPixels() >= HIGH_RES_MIN_PX
-        val embeddedArtPath = tryExtractEmbeddedArtIfSafe(chatId, messageId, allowHeadDownload = wantsHighRes)
+        val embeddedArtPath = tryExtractEmbeddedArtIfSafe(chatId, messageId)
         if (embeddedArtPath != null) {
             Timber.v("TelegramCoilFetcher: Using embedded art for $uri")
             return SourceResult(
@@ -214,11 +205,7 @@ class TelegramCoilFetcher(
      * SAFETY: Only extracts if file is fully downloaded to avoid IO contention during streaming.
      * Returns the path to the cached art file if successful, null otherwise.
      */
-    private suspend fun tryExtractEmbeddedArtIfSafe(
-        chatId: Long,
-        messageId: Long,
-        allowHeadDownload: Boolean
-    ): String? {
+    private suspend fun tryExtractEmbeddedArtIfSafe(chatId: Long, messageId: Long): String? {
         val key = "${chatId}_${messageId}"
         val cachedArtFile = File(cacheDir, "telegram_embedded_art_${key}.jpg")
         val noArtMarker = File(cacheDir, "telegram_embedded_art_${key}_none")
@@ -251,20 +238,16 @@ class TelegramCoilFetcher(
 
             // Check if the audio file is already downloaded
             val audioFile = telegramRepository.getFile(audioFileId)
-            val audioCompleted = audioFile?.local?.isDownloadingCompleted == true &&
-                !audioFile.local.path.isNullOrEmpty()
-
-            val extractedPath = if (audioCompleted) {
-                val audioFilePath = audioFile!!.local.path
-                Timber.v("TelegramCoilFetcher: Extracting embedded art from: $audioFilePath")
-
-                // Extract embedded art using MediaMetadataRetriever
-                extractAndCacheEmbeddedArt(audioFilePath, cachedArtFile, noArtMarker)
-            } else {
-                // Audio incompleto: solo descargamos la cabecera si se pidió imagen grande.
-                if (!allowHeadDownload || audioFile == null) return null
-                extractArtFromAudioHead(audioFile, cachedArtFile)
+            if (audioFile?.local?.isDownloadingCompleted != true || audioFile.local.path.isNullOrEmpty()) {
+                // Audio not downloaded yet - don't wait
+                return null
             }
+
+            val audioFilePath = audioFile.local.path
+            Timber.v("TelegramCoilFetcher: Extracting embedded art from: $audioFilePath")
+
+            // Extract embedded art using MediaMetadataRetriever
+            val extractedPath = extractAndCacheEmbeddedArt(audioFilePath, cachedArtFile, noArtMarker)
             
             // Notify that embedded art was extracted (for UI color refresh)
             if (extractedPath != null) {
@@ -274,23 +257,6 @@ class TelegramCoilFetcher(
             
             extractedPath
         }
-    }
-
-    /**
-     * Portada ORIGINAL desde la cabecera del audio, leyendo SOLO lo que ya esté en disco
-     * (por ejemplo lo que el streaming ya bajó). No pide descargas propias: así nunca
-     * compite con la reproducción ni con la carga de otras portadas.
-     */
-    private suspend fun extractArtFromAudioHead(audioFile: TdApi.File, cacheFile: File): String? {
-        return if (EmbeddedArtHeadParser.saveIfReady(audioFile, cacheFile) ==
-            EmbeddedArtHeadParser.ReadyResult.SAVED
-        ) cacheFile.absolutePath else null
-    }
-
-    private fun Size.minPixels(): Int {
-        val w = (width as? Dimension.Pixels)?.px ?: Int.MAX_VALUE
-        val h = (height as? Dimension.Pixels)?.px ?: Int.MAX_VALUE
-        return minOf(w, h)
     }
 
     /**
@@ -373,9 +339,9 @@ class TelegramCoilFetcher(
                 val audio = content.audio
                 // Priority 1: Main album cover thumbnail (from TDLib)
                 // Priority 2: External album covers (from Spotify/Apple Music metadata)
-                val candidates = listOfNotNull(audio.albumCoverThumbnail) +
-                    (audio.externalAlbumCovers?.toList() ?: emptyList())
-                candidates.maxByOrNull { it.width * it.height }?.file?.id
+                val thumbnail = audio.albumCoverThumbnail
+                    ?: audio.externalAlbumCovers?.maxByOrNull { it.width * it.height }
+                thumbnail?.file?.id
             }
             is TdApi.MessageDocument -> {
                 content.document.thumbnail?.file?.id
@@ -455,7 +421,7 @@ class TelegramCoilFetcher(
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
             return if (data.scheme == "telegram_art") {
                 val cache = cacheDir ?: options.context.cacheDir.also { cacheDir = it }
-                TelegramCoilFetcher(options.context, data, telegramRepository, cache, telegramCacheManager, options.size)
+                TelegramCoilFetcher(options.context, data, telegramRepository, cache, telegramCacheManager)
             } else {
                 null
             }

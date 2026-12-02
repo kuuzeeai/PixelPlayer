@@ -119,7 +119,7 @@ internal fun rememberSheetVisualState(
             val collapsedCornerTarget = if (isNavBarHidden) {
                 32.dp
             } else if (navBarStyle == NavBarStyle.DEFAULT) {
-                navBarCornerRadiusDp
+                32.dp // píldora completa (mitad de MiniPlayerHeight)
             } else if (navBarStyle == NavBarStyle.FULL_WIDTH) {
                 32.dp
             } else {
@@ -168,7 +168,7 @@ internal fun rememberSheetVisualState(
             val collapsedRadius = if (isNavBarHidden) {
                 32.dp
             } else if (navBarStyle == NavBarStyle.DEFAULT) {
-                10.dp
+                32.dp
             } else if (navBarStyle == NavBarStyle.FULL_WIDTH) {
                 32.dp
             } else {
@@ -186,7 +186,7 @@ internal fun rememberSheetVisualState(
                         if (isNavBarHidden) {
                             32.dp
                         } else if (navBarStyle == NavBarStyle.DEFAULT) {
-                            10.dp
+                            32.dp
                         } else {
                             navBarCornerRadiusDp
                         }
@@ -205,7 +205,7 @@ internal fun rememberSheetVisualState(
                 if (navBarStyle == NavBarStyle.FULL_WIDTH) {
                     calculatedNormally
                 } else if (navBarStyle == NavBarStyle.DEFAULT) {
-                    lerp(10.dp, navBarCornerRadiusDp, swipeDismissProgress)
+                    lerp(32.dp, navBarCornerRadiusDp, swipeDismissProgress)
                 } else {
                     val baseCollapsedRadius = if (isNavBarHidden) 32.dp else navBarCornerRadiusDp
                     lerp(baseCollapsedRadius, navBarCornerRadiusDp, swipeDismissProgress)

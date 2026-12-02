@@ -58,6 +58,9 @@ import kotlinx.coroutines.launch
 
 private val FloatingNavHeight = 64.dp
 
+/** Margen lateral compartido por la barra flotante y la burbuja de reproducción. */
+internal val FloatingBarHorizontalMargin = 32.dp
+
 /**
  * Barra de navegación flotante en forma de píldora:
  *  - una píldora con los apartados (el seleccionado se expande con icono + texto),
@@ -127,7 +130,6 @@ internal fun FloatingPillNavigationBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
             .padding(bottom = innerRowPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
